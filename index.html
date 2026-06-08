@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#3b82f6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EkoYönet">
+<meta name="description" content="Türkiye piyasa verileri ve ekonomi simülasyon oyunu">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>EkoYönet – Türkiye Piyasaları &amp; Ekonomi Simülasyonu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== LOGIN MODAL ===================== -->
+<div id="authOverlay" class="auth-overlay">
+  <div class="auth-box">
+    <div class="auth-logo">📊 <span>EkoYönet</span></div>
+    <p class="auth-tagline">Türkiye Ekonomisini Yönet — Simülasyon & Piyasa
+    </p>
+
+    <!-- Tabs -->
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin" onclick="showAuthTab('login')">Giriş Yap</button>
+      <button class="auth-tab" id="tabRegister" onclick="showAuthTab('register')">Kayıt Ol</button>
+    </div>
+
+    <!-- Login Form -->
+    <div id="formLogin" class="auth-form">
+      <div class="auth-field">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="loginUsername" placeholder="kullanici_adi" autocomplete="username">
+      </div>
+      <div class="auth-field">
+        <label>Şifre</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <div class="auth-error" id="loginError"></div>
+      <button class="auth-submit" onclick="handleLogin()">🚀 Giriş Yap</button>
+      <button class="auth-guest" onclick="guestLogin()">👤 Misafir Olarak Devam Et</button>
+    </div>
+
+    <!-- Register Form -->
+    <div id="formRegister" class="auth-form hidden">
+      <div class="auth-field">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="regUsername" placeholder="kullanici_adi">
+      </div>
+      <div class="auth-field">
+        <label>E-posta (opsiyonel)</label>
+        <input type="email" id="regEmail" placeholder="ornek@mail.com">
+      </div>
+      <div class="auth-field">
+        <label>Şifre</label>
+        <input type="password" id="regPassword" placeholder="En az 6 karakter">
+      </div>
+      <div class="auth-field">
+        <label>Şifre Tekrar</label>
+        <input type="password" id="regPassword2" placeholder="••••••••">
+      </div>
+      <div class="auth-error" id="registerError"></div>
+      <button class="auth-submit" onclick="handleRegister()">✅ Kayıt Ol</button>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav class="navbar">
+  <div class="nav-brand"><span class="brand-icon">📊</span> EkoYönet</div>
+  <div class="nav-tabs">
+    <button class="nav-btn active" data-tab="market" onclick="switchTab('market')">🌍 Piyasalar</button>
+    <button class="nav-btn" data-tab="game" onclick="switchTab('game')">🏛️ Oyun</button>
+    <button class="nav-btn" data-tab="charts" onclick="switchTab('charts')">📈 Grafikler</button>
+  </div>
+  <div class="nav-right">
+    <div class="nav-user" id="navUser">
+      <span class="nav-user-avatar" id="navAvatar">👤</span>
+      <span class="nav-user-name" id="navUsername">Misafir</span>
+      <button class="nav-logout-btn" onclick="handleLogout()" title="Çıkış Yap">⏻</button>
+    </div>
+    <div class="nav-clock" id="liveClock"></div>
+  </div>
+</nav>
+
+<!-- ===================== TAB: PIYASALAR ===================== -->
+<div id="tab-market" class="tab-content active">
+
+  <!-- Hero Banner -->
+  <div class="hero-banner">
+    <div class="hero-text">
+      <h1>Türkiye Ekonomi Merkezi</h1>
+      <p>Gerçek zamanlı veriler — 21 Mayıs 2026</p>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat"><span class="hs-label">USD/TRY</span><span class="hs-val" id="heroUSD">--</span></div>
+      <div class="hero-stat"><span class="hs-label">EUR/TRY</span><span class="hs-val" id="heroEUR">--</span></div>
+      <div class="hero-stat"><span class="hs-label">GBP/TRY</span><span class="hs-val" id="heroGBP">--</span></div>
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <span id="updateStatus">⏳ Veriler yükleniyor...</span>
+    <button class="refresh-btn" onclick="fetchMarketData()">🔄 Yenile</button>
+  </div>
+
+  <!-- Döviz Kurları Grid -->
+  <section class="section-title">💱 Döviz Kurları <small>(TRY bazında)</small></section>
+  <div class="currency-grid" id="currencyGrid">
+    <div class="currency-skeleton"></div><div class="currency-skeleton"></div>
+    <div class="currency-skeleton"></div><div class="currency-skeleton"></div>
+    <div class="currency-skeleton"></div><div class="currency-skeleton"></div>
+  </div>
+
+  <!-- Türkiye Makro Verileri -->
+  <section class="section-title">🇹🇷 Türkiye Makroekonomik Göstergeler</section>
+  <div class="macro-grid">
+    <div class="macro-card">
+      <div class="macro-icon">📉</div>
+      <div class="macro-info">
+        <div class="macro-label">Enflasyon (TÜFE)</div>
+        <div class="macro-val" id="mInflasyon">~%38.2</div>
+        <div class="macro-sub">Mayıs 2026 güncel</div>
+      </div>
+    </div>
+    <div class="macro-card">
+      <div class="macro-icon">👷</div>
+      <div class="macro-info">
+        <div class="macro-label">İşsizlik Oranı</div>
+        <div class="macro-val" id="mIssizlik">%8.6</div>
+        <div class="macro-sub">Son açıklanan veri</div>
+      </div>
+    </div>
+    <div class="macro-card">
+      <div class="macro-icon">📊</div>
+      <div class="macro-info">
+        <div class="macro-label">GSYİH Büyüme</div>
+        <div class="macro-val" id="mBuyume">%3.4</div>
+        <div class="macro-sub">Yıllık Realize (2026)</div>
+      </div>
+    </div>
+    <div class="macro-card">
+      <div class="macro-icon">🏦</div>
+      <div class="macro-info">
+        <div class="macro-label">Merkez Bankası Faizi</div>
+        <div class="macro-val" id="mFaiz">%50.0</div>
+        <div class="macro-sub">Politika faizi</div>
+      </div>
+    </div>
+    <div class="macro-card">
+      <div class="macro-icon">💰</div>
+      <div class="macro-info">
+        <div class="macro-label">Bütçe Dengesi</div>
+        <div class="macro-val" id="mButce">-₺1.2T</div>
+        <div class="macro-sub">2024 yıl sonu</div>
+      </div>
+    </div>
+    <div class="macro-card">
+      <div class="macro-icon">🌐</div>
+      <div class="macro-info">
+        <div class="macro-label">Cari Denge</div>
+        <div class="macro-val" id="mCari">-$30.3Milyar</div>
+        <div class="macro-sub">2024 tahmini</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Borsa & Emtia -->
+  <section class="section-title">📊 Borsa & Emtia</section>
+  <div class="market-row">
+    <div class="market-item">
+      <span class="mi-name">BIST 100</span>
+      <span class="mi-val" id="bist100">13,164</span>
+      <span class="mi-change negative">▼ -6.05%</span>
+    </div>
+    <div class="market-item">
+      <span class="mi-name">Altın (gr/TL)</span>
+      <span class="mi-val" id="goldTRY">6,637</span>
+      <span class="mi-change positive">▲ +2.4%</span>
+    </div>
+    <div class="market-item">
+      <span class="mi-name">Gümüş (gr/TL)</span>
+      <span class="mi-val" id="silverTRY">88.40</span>
+      <span class="mi-change positive">▲ +1.8%</span>
+    </div>
+    <div class="market-item">
+      <span class="mi-name">Ham Petrol ($/varil)</span>
+      <span class="mi-val" id="oilUSD">84.2</span>
+      <span class="mi-change positive">▲ +0.8%</span>
+    </div>
+    <div class="market-item">
+      <span class="mi-name">Doğalgaz ($/MMBtu)</span>
+      <span class="mi-val" id="gasUSD">2.45</span>
+      <span class="mi-change positive">▲ +1.8%</span>
+    </div>
+    <div class="market-item">
+      <span class="mi-name">BTC/USD</span>
+      <span class="mi-val" id="btcUSD">--</span>
+      <span class="mi-change" id="btcChange">--</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== TAB: OYUN ===================== -->
+<div id="tab-game" class="tab-content">
+
+  <!-- Olay Bildirimi -->
+  <div class="event-banner hidden" id="eventBanner">
+    <div class="event-icon" id="eventIcon">⚠️</div>
+    <div class="event-text">
+      <div class="event-title" id="eventTitle">Olay!</div>
+      <div class="event-desc" id="eventDesc">Açıklama</div>
+    </div>
+    <button onclick="dismissEvent()" class="event-dismiss">✕</button>
+  </div>
+
+  <!-- 5 Temel Gösterge -->
+  <div class="kpi-bar">
+    <div class="kpi" id="kpi-inflation">
+      <div class="kpi-icon">🔥</div>
+      <div class="kpi-label">Enflasyon</div>
+      <div class="kpi-val" id="gInflasyon">0%</div>
+      <div class="kpi-bar-fill"><div class="kpi-fill inflation" id="fillInflation"></div></div>
+    </div>
+    <div class="kpi" id="kpi-unemployment">
+      <div class="kpi-icon">👷</div>
+      <div class="kpi-label">İşsizlik</div>
+      <div class="kpi-val" id="gIssizlik">0%</div>
+      <div class="kpi-bar-fill"><div class="kpi-fill unemployment" id="fillUnemployment"></div></div>
+    </div>
+    <div class="kpi" id="kpi-rate">
+      <div class="kpi-icon">💱</div>
+      <div class="kpi-label">USD/TRY</div>
+      <div class="kpi-val" id="gRate">0</div>
+      <div class="kpi-bar-fill"><div class="kpi-fill rate" id="fillRate"></div></div>
+    </div>
+    <div class="kpi" id="kpi-reserves">
+      <div class="kpi-icon">🏦</div>
+      <div class="kpi-label">Rezerv</div>
+      <div class="kpi-val" id="gReserves">$0B</div>
+      <div class="kpi-bar-fill"><div class="kpi-fill reserves" id="fillReserves"></div></div>
+    </div>
+    <div class="kpi" id="kpi-investment">
+      <div class="kpi-icon">💼</div>
+      <div class="kpi-label">Yatırım</div>
+      <div class="kpi-val" id="gInvestment">0</div>
+      <div class="kpi-bar-fill"><div class="kpi-fill investment" id="fillInvestment"></div></div>
+    </div>
+    <div class="kpi" id="kpi-risk">
+      <div class="kpi-icon">⚠️</div>
+      <div class="kpi-label">Risk Endeksi</div>
+      <div class="kpi-val" id="gRisk">0</div>
+      <div class="kpi-bar-fill"><div class="kpi-fill risk" id="fillRisk"></div></div>
+    </div>
+  </div>
+
+  <!-- Oyun 3 Kolon -->
+  <div class="game-layout">
+
+    <!-- SOL: Ülke Bilgileri -->
+    <div class="game-panel country-panel">
+      <h2 class="panel-title">🏛️ Ülke Bilgileri</h2>
+      <div class="country-flag" id="countryFlag">🇹🇷</div>
+      <div class="country-name" id="countryName">Türkiye Cumhuriyeti</div>
+      <div class="country-stats">
+        <div class="cs-row"><span>Yıl</span><span id="gameYear">2025</span></div>
+        <div class="cs-row"><span>Nüfus</span><span id="gamePop">85M</span></div>
+        <div class="cs-row"><span>GSYİH</span><span id="gameGDP">$1.1T</span></div>
+        <div class="cs-row"><span>Borç/GSYİH</span><span id="gameDebt">32%</span></div>
+        <div class="cs-row"><span>Döviz Rezervi</span><span id="gameReserve">$135Milyar</span></div>
+        <div class="cs-row"><span>Puan</span><span id="gameScore" class="score-val">0</span></div>
+      </div>
+      <div class="approval-box">
+        <div class="approval-label">Halk Desteği</div>
+        <div class="approval-ring">
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#1e293b" stroke-width="12"/>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#10b981" stroke-width="12"
+              stroke-dasharray="251.2" stroke-dashoffset="125.6" id="approvalCircle"
+              stroke-linecap="round" transform="rotate(-90 50 50)"/>
+          </svg>
+          <span id="approvalText">50%</span>
+        </div>
+      </div>
+      <div class="group-support-panel">
+        <div class="gs-item"><span>Gençler</span><div class="gs-bar"><div id="gsYouth" class="gs-fill"></div></div></div>
+        <div class="gs-item"><span>Emekliler</span><div class="gs-bar"><div id="gsRetirees" class="gs-fill"></div></div></div>
+        <div class="gs-item"><span>İşçiler</span><div class="gs-bar"><div id="gsWorkers" class="gs-fill"></div></div></div>
+        <div class="gs-item"><span>İşverenler</span><div class="gs-bar"><div id="gsEmployers" class="gs-fill"></div></div></div>
+        <div class="gs-item"><span>Orta Sınıf</span><div class="gs-bar"><div id="gsMiddle" class="gs-fill"></div></div></div>
+      </div>
+      <div class="turn-info">
+        <span>Tur: <b id="gameTurn">1</b>/20</span>
+        <button class="next-turn-btn" onclick="nextTurn()">Sonraki Tur ▶</button>
+      </div>
+      <div class="hint-box">
+        <button class="hint-btn" id="btnHint" onclick="getHint()">💡 İpucu Al (<span id="hintsLeft">5</span>)</button>
+      </div>
+    </div>
+
+    <!-- ORTA: Ekonomi Paneli -->
+    <div class="game-panel economy-panel">
+      <h2 class="panel-title">⚙️ Ekonomi Paneli</h2>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-icon">📋</span>
+          <label>Vergi Oranı</label>
+          <span class="slider-display" id="displayTax">%25</span>
+        </div>
+        <input type="range" class="custom-slider tax" id="sliderTax" min="5" max="60" value="25" oninput="updateSlider('Tax')">
+        <div class="slider-hints"><span>Düşük</span><span>Yüksek</span></div>
+        <div class="slider-effect" id="effectTax">Gelir artar, büyüme yavaşlar</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-icon">🏦</span>
+          <label>Faiz Oranı</label>
+          <span class="slider-display" id="displayInterest">%40</span>
+        </div>
+        <input type="range" class="custom-slider interest" id="sliderInterest" min="5" max="80" value="40" oninput="updateSlider('Interest')">
+        <div class="slider-hints"><span>Gevşek</span><span>Sıkı</span></div>
+        <div class="slider-effect" id="effectInterest">Enflasyonu düşürür, büyüme azalır</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-icon">🏗️</span>
+          <label>Kamu Harcaması</label>
+          <span class="slider-display" id="displaySpend">%30</span>
+        </div>
+        <input type="range" class="custom-slider spend" id="sliderSpend" min="10" max="70" value="30" oninput="updateSlider('Spend')">
+        <div class="slider-hints"><span>Kısıtlı</span><span>Büyük</span></div>
+        <div class="slider-effect" id="effectSpend">İşsizliği düşürür, bütçeyi zorlar</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-icon">💵</span>
+          <label>Para Arzı Büyümesi</label>
+          <span class="slider-display" id="displayMoney">%20</span>
+        </div>
+        <input type="range" class="custom-slider money" id="sliderMoney" min="0" max="80" value="20" oninput="updateSlider('Money')">
+        <div class="slider-hints"><span>Sıfır</span><span>Yoğun</span></div>
+      </div>
+
+      <div class="slider-grid-2">
+        <div class="slider-small">
+          <label>📉 Asgari Ücret</label>
+          <input type="range" id="sliderWage" min="17002" max="45000" step="500" value="17002" oninput="updateSlider('Wage')">
+          <span id="displayWage">17,002₺</span>
+        </div>
+        <div class="slider-small">
+          <label>🎓 Eğitim Yat.</label>
+          <input type="range" id="sliderEducation" min="0" max="50" value="15" oninput="updateSlider('Education')">
+          <span id="displayEducation">%15</span>
+        </div>
+        <div class="slider-small">
+          <label>⚡ Enerji Yat.</label>
+          <input type="range" id="sliderEnergy" min="0" max="50" value="15" oninput="updateSlider('Energy')">
+          <span id="displayEnergy">%15</span>
+        </div>
+        <div class="slider-small">
+          <label>🛡️ Savunma H.</label>
+          <input type="range" id="sliderDefense" min="0" max="50" value="10" oninput="updateSlider('Defense')">
+          <span id="displayDefense">%10</span>
+        </div>
+        <div class="slider-small">
+          <label>🏥 Sağlık Harc.</label>
+          <input type="range" id="sliderHealth" min="0" max="50" value="15" oninput="updateSlider('Health')">
+          <span id="displayHealth">%15</span>
+        </div>
+        <div class="slider-small">
+          <label>🤝 Sosyal Destek</label>
+          <input type="range" id="sliderSocial" min="0" max="50" value="10" oninput="updateSlider('Social')">
+          <span id="displaySocial">%10</span>
+        </div>
+      </div>
+
+      <div class="policy-preview">
+        <h3>📋 Politika Özeti</h3>
+        <div id="policyPreview">Kaydırıcıları ayarlayarak ekonominizi yönetin.</div>
+      </div>
+    </div>
+
+    <!-- SAĞ: Haberler & Olaylar Geçmişi -->
+    <div class="game-panel news-panel">
+      <h2 class="panel-title">📰 Haber Akışı</h2>
+      <div class="news-feed" id="newsFeed">
+        <div class="news-item">
+          <span class="news-date">2025 – Tur 1</span>
+          <p>Yönetiminize hoş geldiniz! Ekonomik kararlarınız ülkenin kaderini belirleyecek.</p>
+        </div>
+      </div>
+      <h3 class="panel-subtitle">🎯 Hedefler</h3>
+      <div class="objectives">
+        <div class="obj" id="obj1">
+          <div class="obj-header"><span class="obj-icon">🔴</span> Enflasyonu %10'un altına indir</div>
+          <div class="obj-progress"><div class="obj-progress-fill" id="prog1"></div></div>
+        </div>
+        <div class="obj" id="obj2">
+          <div class="obj-header"><span class="obj-icon">🔴</span> İşsizliği %5'in altına indir</div>
+          <div class="obj-progress"><div class="obj-progress-fill" id="prog2"></div></div>
+        </div>
+        <div class="obj" id="obj3">
+          <div class="obj-header"><span class="obj-icon">🔴</span> Büyümeyi %4'ün üstünde tut</div>
+          <div class="obj-progress"><div class="obj-progress-fill" id="prog3"></div></div>
+        </div>
+        <div class="obj" id="obj4">
+          <div class="obj-header"><span class="obj-icon">🔴</span> Mutluluğu %60'ın üstünde tut</div>
+          <div class="obj-progress"><div class="obj-progress-fill" id="prog4"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /game-layout -->
+</div><!-- /tab-game -->
+
+<!-- ===================== TAB: GRAFİKLER ===================== -->
+<div id="tab-charts" class="tab-content">
+
+  <!-- Tarihçe Grafikleri -->
+  <section class="section-title">📊 Oyun Tarihçe Grafikleri</section>
+  <div class="charts-grid">
+    
+    <!-- Enflasyon & Faiz -->
+    <div class="theory-section">
+      <div class="theory-header">
+        <span class="theory-badge" style="background:linear-gradient(135deg,#ef4444,#dc2626)">Fiyat İstikrarı</span>
+        <span class="theory-sub">Enflasyon & Faiz Korelasyonu</span>
+      </div>
+      <div class="theory-layout">
+        <div class="theory-chart-wrap">
+          <canvas id="chartInflation"></canvas>
+        </div>
+        <div class="theory-info-wrap">
+          <div class="theory-card">
+            <div class="ti-title">Enflasyon vs Faiz</div>
+            <div class="ti-body">
+              Kırmızı çizgi tüketici enflasyonunu, mor çizgi sizin belirlediğiniz politika faizini gösterir. 
+              Modern ekonomi kurallarına göre faiz artışı, talebi kısarak enflasyonu düşürmeyi hedefler.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- İşsizlik & Büyüme -->
+    <div class="theory-section">
+      <div class="theory-header">
+        <span class="theory-badge" style="background:linear-gradient(135deg,#10b981,#059669)">Reel Ekonomi</span>
+        <span class="theory-sub">Okun Yasası: Büyüme & İstihdam</span>
+      </div>
+      <div class="theory-layout">
+        <div class="theory-chart-wrap">
+          <canvas id="chartGrowth"></canvas>
+        </div>
+        <div class="theory-info-wrap">
+          <div class="theory-card">
+            <div class="ti-title">Büyüme vs İşsizlik</div>
+            <div class="ti-body">
+              Yeşil çizgi GSYİH büyümesini, turuncu çizgi işsizliği temsil eder. 
+              Genellikle yüksek büyüme oranları yeni iş sahaları açarak işsizliği düşürür (Okun Yasası).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bütçe Dengesi -->
+    <div class="theory-section">
+      <div class="theory-header">
+        <span class="theory-badge" style="background:linear-gradient(135deg,#3b82f6,#2563eb)">Mali Yapı</span>
+        <span class="theory-sub">Hazine ve Bütçe Dengesi</span>
+      </div>
+      <div class="theory-layout">
+        <div class="theory-chart-wrap">
+          <canvas id="chartBudget"></canvas>
+        </div>
+        <div class="theory-info-wrap">
+          <div class="theory-card">
+            <div class="ti-title">Bütçe Fazlası/Açığı</div>
+            <div class="ti-body">
+              Hazine dengesini gösterir. 0 çizgisinin altı bütçe açığını (borçlanma), 
+              üstü ise bütçe fazlasını temsil eder. Vergi gelirleri ve kamu giderleri arasındaki farktır.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Halk Mutluluğu -->
+    <div class="theory-section">
+      <div class="theory-header">
+        <span class="theory-badge" style="background:linear-gradient(135deg,#f59e0b,#d97706)">Sosyal Refah</span>
+        <span class="theory-sub">Bireysel Memnuniyet Endeksi</span>
+      </div>
+      <div class="theory-layout">
+        <div class="theory-chart-wrap">
+          <canvas id="chartHappiness"></canvas>
+        </div>
+        <div class="theory-info-wrap">
+          <div class="theory-card">
+            <div class="ti-title">Toplumsal Mutluluk</div>
+            <div class="ti-body">
+              Enflasyon, işsizlik ve büyüme verilerinin halk üzerindeki psikolojik ve ekonomik etkisidir. 
+              Sizin yönetim başarınızın en temel insani göstergesidir.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Yeni Analiz Grafikleri -->
+  <section class="section-title" style="margin-top:2.5rem;">🔍 Gelişmiş Ekonomik Analiz</section>
+  <div class="charts-grid">
+    
+    <!-- Bütçe Dağılımı -->
+    <div class="theory-section">
+      <div class="theory-header">
+        <span class="theory-badge" style="background:linear-gradient(135deg,#3b82f6,#2563eb)">Harcama Analizi</span>
+        <span class="theory-sub">Kamu Bütçe Dağılım Dağılımı</span>
+      </div>
+      <div class="theory-layout">
+        <div class="theory-chart-wrap" style="max-height: 250px;">
+          <canvas id="chartBudgetDist"></canvas>
+        </div>
+        <div class="theory-info-wrap">
+          <div class="theory-card">
+            <div class="ti-title">Bütçe Nereye Gidiyor?</div>
+            <div class="ti-body">
+              Bu grafik, toplam kamu harcamalarının farklı sektörlere göre dağılımını gösterir. 
+              Eğitim, Sağlık ve Enerji gibi alanlara yapılan yatırımlar uzun vadeli büyümeyi belirler.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toplumsal Gruplar -->
+    <div class="theory-section">
+      <div class="theory-header">
+        <span class="theory-badge" style="background:linear-gradient(135deg,#8b5cf6,#7c3aed)">Sosyometrik Analiz</span>
+        <span class="theory-sub">Toplumsal Grupların Memnuniyeti</span>
+      </div>
+      <div class="theory-layout">
+        <div class="theory-chart-wrap">
+          <canvas id="chartSocialGroups"></canvas>
+        </div>
+        <div class="theory-info-wrap">
+          <div class="theory-card">
+            <div class="ti-title">Grup Bazlı Mutluluk</div>
+            <div class="ti-body">
+              Farklı sosyo-ekonomik grupların sizin politikalarınıza verdiği tepkiyi karşılaştırmalı olarak görün. 
+              Radar grafik, hangi grupların desteğini kaybettiğinizi net bir şekilde gösterir.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phillips Eğrisi -->
+    <div class="theory-section">
+      <div class="theory-header">
+        <span class="theory-badge" style="background:linear-gradient(135deg,#f43f5e,#e11d48)">Phillips Eğrisi</span>
+        <span class="theory-sub">Enflasyon &amp; İşsizlik Takası</span>
+      </div>
+      <div class="theory-layout">
+        <div class="theory-chart-wrap">
+          <canvas id="chartPhillips"></canvas>
+        </div>
+        <div class="theory-info-wrap">
+          <div class="theory-card">
+            <div class="ti-title">Teorik vs Pratik</div>
+            <div class="ti-body">
+              Phillips eğrisi, kısa dönemde işsizlik ile enflasyon arasındaki ters yönlü ilişkiyi temsil eder. 
+              Sizin yönetiminizdeki noktalar bu teoriyi nasıl doğruluyor veya yalanlıyor görün.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARZ-TALEP EĞRİLERİ -->
+  <section class="section-title" style="margin-top:2.5rem;">📐 Ekonomik Model Grafikleri
+    <small style="margin-left:8px;font-size:0.72rem;color:var(--text2)">— Politika değiştirdikçe eğriler kayar</small>
+  </section>
+
+  <!-- Arz-Talep -->
+  <div class="theory-section">
+    <div class="theory-header">
+      <span class="theory-badge" style="background:linear-gradient(135deg,#b45309,#f59e0b)">Arz &amp; Talep</span>
+      <span class="theory-sub">Piyasa Dengesi — Fiyat &amp; Miktar</span>
+    </div>
+    <div class="theory-layout">
+      <div class="theory-chart-wrap">
+        <canvas id="chartSupplyDemand"></canvas>
+      </div>
+      <div class="theory-info-wrap">
+        <div class="theory-card">
+          <div class="ti-title">Arz-Talep Dengesi</div>
+          <div class="ti-body">
+            <b style="color:#f59e0b">Talep eğrisi (D):</b> Fiyat yükseldikçe talep azalır — negatif eğimli.<br>
+            <b style="color:#22d3ee">Arz eğrisi (S):</b> Fiyat yükseldikçe üretim artar — pozitif eğimli.<br>
+            Kesişim noktası piyasa denge fiyatı (P*) ve denge miktarını (Q*) verir.
+          </div>
+          <div class="ti-stats" id="statsSupplyDemand"></div>
+          <div class="ti-legend">
+            <span class="leg-dot" style="background:#f59e0b"></span> Talep (D)
+            <span class="leg-dot" style="background:#22d3ee;margin-left:12px"></span> Arz (S)
+            <span class="leg-dot" style="background:#a855f7;margin-left:12px"></span> Talep Kaydırıcı (D')
+            <span class="leg-dot" style="background:#fb7185;margin-left:12px"></span> Arz Kaydırıcı (S')
+            <span class="leg-dot" style="background:#fbbf24;margin-left:12px"></span> Denge
+          </div>
+        </div>
+        <div class="theory-effects" id="effectsSupplyDemand"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IS-LM Modeli -->
+  <div class="theory-section">
+    <div class="theory-header">
+      <span class="theory-badge">IS-LM Modeli</span>
+      <span class="theory-sub">Para Piyasası &amp; Mal Piyasası Dengesi</span>
+    </div>
+    <div class="theory-layout">
+      <div class="theory-chart-wrap">
+        <canvas id="chartISLM"></canvas>
+      </div>
+      <div class="theory-info-wrap">
+        <div class="theory-card" id="infoISLM">
+          <div class="ti-title">IS-LM Dengesi</div>
+          <div class="ti-body" id="bodyISLM">
+            IS eğrisi mal ve hizmetler piyasasının dengesini, LM eğrisi para piyasasının dengesini gösterir.
+            Kesişim noktası denge faiz oranı (r*) ve denge milli geliri (Y*) verir.
+          </div>
+          <div class="ti-stats" id="statsISLM"></div>
+          <div class="ti-legend">
+            <span class="leg-dot" style="background:#3b82f6"></span> IS eğrisi (mal piyasası)
+            <span class="leg-dot" style="background:#10b981;margin-left:12px"></span> LM eğrisi (para piyasası)
+            <span class="leg-dot" style="background:#f59e0b;margin-left:12px"></span> Denge noktası
+          </div>
+        </div>
+        <div class="theory-effects" id="effectsISLM"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AD-AS Modeli -->
+  <div class="theory-section">
+    <div class="theory-header">
+      <span class="theory-badge" style="background:linear-gradient(135deg,#7c3aed,#a855f7)">AD-AS Modeli</span>
+      <span class="theory-sub">Toplam Arz &amp; Toplam Talep</span>
+    </div>
+    <div class="theory-layout">
+      <div class="theory-chart-wrap">
+        <canvas id="chartADAS"></canvas>
+      </div>
+      <div class="theory-info-wrap">
+        <div class="theory-card">
+          <div class="ti-title">AD-AS Dengesi</div>
+          <div class="ti-body" id="bodyADAS">
+            AD (Toplam Talep): Fiyat düzeyi arttıkça talep azalır — negatif eğimli.
+            SRAS (Kısa Dönem Toplam Arz): Fiyatlar arttıkça üretim artar — pozitif eğimli.
+            LRAS (Uzun Dönem): Potansiyel çıktıda dikey — politikadan bağımsız.
+          </div>
+          <div class="ti-stats" id="statsADAS"></div>
+          <div class="ti-legend">
+            <span class="leg-dot" style="background:#a855f7"></span> AD (Toplam Talep)
+            <span class="leg-dot" style="background:#f97316;margin-left:12px"></span> SRAS (Kısa Dönem Arz)
+            <span class="leg-dot" style="background:#94a3b8;margin-left:12px"></span> LRAS (Uzun Dönem)
+            <span class="leg-dot" style="background:#fbbf24;margin-left:12px"></span> Denge
+          </div>
+        </div>
+        <div class="theory-effects" id="effectsADAS"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BP Eğrisi -->
+  <div class="theory-section">
+    <div class="theory-header">
+      <span class="theory-badge" style="background:linear-gradient(135deg,#0891b2,#06b6d4)">BP Eğrisi</span>
+      <span class="theory-sub">Ödemeler Dengesi — Mundell-Fleming</span>
+    </div>
+    <div class="theory-layout">
+      <div class="theory-chart-wrap">
+        <canvas id="chartBP"></canvas>
+      </div>
+      <div class="theory-info-wrap">
+        <div class="theory-card">
+          <div class="ti-title">BP Eğrisi &amp; IS-LM</div>
+          <div class="ti-body" id="bodyBP">
+            BP eğrisi ödemeler dengesinin (cari hesap + sermaye hesabı = 0) sağlandığı faiz-gelir
+            kombinasyonlarını gösterir. BP'nin sağında açık, solunda fazla vardır.
+            Mundell-Fleming modelinde IS-LM-BP kesişimi açık ekonomi dengesini verir.
+          </div>
+          <div class="ti-stats" id="statsBP"></div>
+          <div class="ti-legend">
+            <span class="leg-dot" style="background:#3b82f6"></span> IS
+            <span class="leg-dot" style="background:#10b981;margin-left:12px"></span> LM
+            <span class="leg-dot" style="background:#06b6d4;margin-left:12px"></span> BP
+            <span class="leg-dot" style="background:#fbbf24;margin-left:12px"></span> Denge
+          </div>
+        </div>
+        <div class="theory-effects" id="effectsBP"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bütçe Doğrusu -->
+  <div class="theory-section">
+    <div class="theory-header">
+      <span class="theory-badge" style="background:linear-gradient(135deg,#059669,#10b981)">Bütçe Doğrusu</span>
+      <span class="theory-sub">Kamu Gelir — Harcama Dengesi</span>
+    </div>
+    <div class="theory-layout">
+      <div class="theory-chart-wrap">
+        <canvas id="chartBudgetLine"></canvas>
+      </div>
+      <div class="theory-info-wrap">
+        <div class="theory-card">
+          <div class="ti-title">Bütçe Kısıtı Doğrusu</div>
+          <div class="ti-body" id="bodyBudgetLine">
+            Yatay eksen kamu harcaması (G), dikey eksen vergi geliri (T) gösterir.
+            45° doğrusu üzerindeki noktalar bütçe fazlası, altındaki noktalar açığı temsil eder.
+            Mevcut politikanıza göre konumunuz dinamik olarak işaretlenir.
+          </div>
+          <div class="ti-stats" id="statsBudgetLine"></div>
+          <div class="ti-legend">
+            <span class="leg-dot" style="background:#94a3b8"></span> Denge çizgisi (T=G)
+            <span class="leg-dot" style="background:#10b981;margin-left:12px"></span> Fazla bölgesi
+            <span class="leg-dot" style="background:#ef4444;margin-left:12px"></span> Açık bölgesi
+            <span class="leg-dot" style="background:#fbbf24;margin-left:12px"></span> Mevcut konum
+          </div>
+        </div>
+        <div class="theory-effects" id="effectsBudgetLine"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Hint Modal -->
+<!-- Choice Modal -->
+<div id="choiceModal" class="game-overlay hidden">
+  <div class="game-over-box choice-content">
+    <div class="go-emoji" id="choiceEmoji">❓</div>
+    <h2 id="choiceTitle">Karar Vakti</h2>
+    <p id="choiceDesc">Ekonomik bir yol ayrımındasınız.</p>
+    <div class="choice-btns">
+      <button id="btnChoice1" class="choice-btn">
+        <span class="cb-title">Seçenek A</span>
+        <span class="cb-desc">Etkiler...</span>
+      </button>
+      <button id="btnChoice2" class="choice-btn">
+        <span class="cb-title">Seçenek B</span>
+        <span class="cb-desc">Etkiler...</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="hintModal" class="game-overlay hidden">
+  <div class="game-over-box hint-content">
+    <div class="go-emoji">💡</div>
+    <h2 id="hintTitle">Ekonomik Tavsiye</h2>
+    <div id="hintBody" class="hint-body">
+      <!-- ... -->
+    </div>
+    <button onclick="closeHint()" class="restart-btn" style="margin-top:1.5rem;">Anladım</button>
+  </div>
+</div>
+
+<script src="game.js"></script>
+
+<!-- ===================== GAME OVERLAY (SETUP & RESULTS) ===================== -->
+<div id="gameOverlay" class="game-overlay">
+  <div class="game-over-box" id="setupBox">
+    <div class="go-emoji">🎮</div>
+    <h2>Oyun Modu Seçin</h2>
+    <p>Kaç kişi oynamak istiyorsunuz?</p>
+    
+    <div class="mode-selection">
+      <button class="mode-btn active" onclick="setPlayerCount(1)">1 Oyuncu</button>
+      <button class="mode-btn" onclick="setPlayerCount(2)">2 Oyuncu</button>
+      <button class="mode-btn" onclick="setPlayerCount(3)">3 Oyuncu</button>
+      <button class="mode-btn" onclick="setPlayerCount(4)">4 Oyuncu</button>
+    </div>
+
+    <div id="playerNamesInput" class="player-names-input hidden">
+      <!-- Dinamik isim girişleri -->
+    </div>
+
+    <button class="restart-btn" style="margin-top:2rem;" onclick="startMultiplayerGame()">🚀 Oyunu Başlat</button>
+  </div>
+
+  <div class="game-over-box hidden" id="resultBox">
+    <div class="go-emoji" id="goEmoji">🏆</div>
+    <h2 id="goTitle">Oyun Bitti!</h2>
+    <p id="goDesc"></p>
+    <div class="go-score" id="goScore">0</div>
+    
+    <div id="multiplayerResults" class="mp-results hidden"></div>
+    <button id="resultMainBtn" class="restart-btn">🔄 Devam Et</button>
+  </div>
+</div>
+
+<!-- PWA Service Worker -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => console.log('SW registered:', reg.scope))
+        .catch(err => console.log('SW error:', err));
+    });
+  }
+</script>
+</body>
+</html>
+```
